@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice Desk</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 24px auto; max-width: 1000px; padding: 0 16px; color: #1f2430; }
+  h1 { margin-bottom: 4px; }
+  .box { border: 1px solid #d5d9e0; border-radius: 8px; padding: 14px 16px; margin: 16px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e6e9ee; vertical-align: top; }
+  .badge { padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .PROCESSED { background: #dcf5e4; color: #14632e; }
+  .NEEDS_HUMAN_REVIEW { background: #ffe4cc; color: #8a3b00; }
+  .RESOLVED { background: #dbe8ff; color: #15437f; }
+  .reason { color: #8a3b00; font-size: 13px; margin-top: 4px; }
+  #msg { margin-top: 8px; font-weight: 600; }
+  .err { color: #b00020; } .ok { color: #14632e; }
+  button { cursor: pointer; }
+  dialog { border: 1px solid #d5d9e0; border-radius: 10px; padding: 18px 20px; width: min(420px, 92vw); }
+  dialog::backdrop { background: rgba(20,24,36,.45); }
+  dialog label { display: block; margin: 10px 0 2px; font-size: 13px; font-weight: 600; }
+  dialog input { width: 100%; box-sizing: border-box; padding: 7px 8px; font-size: 14px; }
+  dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+  #fixerr { color: #b00020; font-size: 13px; margin-top: 8px; min-height: 1em; }
+</style>
+</head>
+<body>
+<h1>Invoice Desk</h1>
+<div>Upload an invoice. Invoices marked <span class="badge NEEDS_HUMAN_REVIEW">NEEDS_HUMAN_REVIEW</span> need a person.</div>
+
+<div class="box">
+  <input type="file" id="file" accept="application/pdf,image/png,image/jpeg">
+  <button id="go">Upload</button>
+  <div id="msg"></div>
+</div>
+
+<div class="box" id="summary"></div>
+
+<table>
+  <thead><tr><th>#</th><th>File</th><th>Vendor</th><th>Date</th><th>Total</th><th>Tax</th><th>Status</th><th></th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+
+<dialog id="fixdlg">
+  <form method="dialog" id="fixform">
+    <h3 id="fixtitle" style="margin:0 0 4px"></h3>
+    <div id="fixhint" style="font-size:13px;color:#5a6270"></div>
+    <label for="fixwho">Your name</label><input id="fixwho" required>
+    <label for="fixtotal">Correct total amount (from the PDF)</label><input id="fixtotal" placeholder="leave blank to keep">
+    <label for="fixdate">Correct invoice date (YYYY-MM-DD)</label><input id="fixdate" placeholder="leave blank to keep">
+    <div id="fixerr"></div>
+    <div class="row"><button type="button" id="fixcancel">Cancel</button><button type="submit" id="fixsave">Save fix</button></div>
+  </form>
+</dialog>
+
+<script>
+// All text from invoices goes in with textContent, never innerHTML, so a
+// hostile invoice (e.g. a vendor name containing <script>) cannot run code.
+const $ = (id) => document.getElementById(id);
+const cell = (tr, text) => { const td = document.createElement("td"); td.textContent = text ?? ""; tr.appendChild(td); return td; };
+
+async function refresh() {
+  const [list, sum] = await Promise.all([fetch("/invoices").then(r => r.json()), fetch("/summary").then(r => r.json())]);
+  const parts = Object.entries(sum.by_status).map(([k, v]) => `${k}: ${v}`);
+  $("summary").textContent = `Total uploads: ${sum.total_uploads}   |   ` + (parts.join("   |   ") || "none yet") +
+    `   |   Needed a person: ${sum.pct_needing_human_review}%`;
+  const body = $("rows"); body.textContent = "";
+  for (const inv of list) {
+    const tr = document.createElement("tr");
+    cell(tr, inv.id); cell(tr, inv.filename); cell(tr, inv.vendor_name);
+    cell(tr, inv.invoice_date); cell(tr, inv.total_amount ?? "MISSING"); cell(tr, inv.tax_amount);
+    const st = cell(tr, "");
+    const b = document.createElement("span"); b.className = "badge " + inv.status; b.textContent = inv.status; st.appendChild(b);
+    if (inv.review_reason) { const d = document.createElement("div"); d.className = "reason"; d.textContent = inv.review_reason; st.appendChild(d); }
+    const act = cell(tr, "");
+    if (inv.status === "NEEDS_HUMAN_REVIEW") {
+      const btn = document.createElement("button"); btn.textContent = "Fix"; btn.onclick = () => fix(inv); act.appendChild(btn);
+    }
+    body.appendChild(tr);
+  }
+}
+
+let fixing = null;
+function fix(inv) {
+  fixing = inv;
+  $("fixtitle").textContent = `Fix invoice #${inv.id}`;
+  $("fixhint").textContent = `${inv.filename}: ${inv.review_reason || ""}`;
+  $("fixwho").value = $("fixwho").value;           // keep the name typed last time
+  $("fixtotal").value = ""; $("fixdate").value = ""; $("fixerr").textContent = "";
+  $("fixtotal").placeholder = `keep: ${inv.total_amount ?? "none"}`;
+  $("fixdate").placeholder = `keep: ${inv.invoice_date ?? "none"}`;
+  $("fixdlg").showModal();
+}
+$("fixcancel").onclick = () => $("fixdlg").close();
+$("fixform").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const body = { resolved_by: $("fixwho").value.trim() };
+  if ($("fixtotal").value.trim()) body.total_amount = $("fixtotal").value.trim();
+  if ($("fixdate").value.trim()) body.invoice_date = $("fixdate").value.trim();
+  const r = await fetch(`/invoices/${fixing.id}/resolve`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) { const e = await r.json(); $("fixerr").textContent = "Not saved: " + (e.detail || r.status); return; }
+  $("fixdlg").close(); refresh();
+};
+
+$("go").onclick = async () => {
+  const f = $("file").files[0]; const msg = $("msg");
+  if (!f) { msg.className = "err"; msg.textContent = "Choose a file first."; return; }
+  const fd = new FormData(); fd.append("file", f);
+  const r = await fetch("/upload", { method: "POST", body: fd });
+  const j = await r.json();
+  if (!r.ok) { msg.className = "err"; msg.textContent = j.detail || "Upload failed"; return; }
+  msg.className = j.status === "PROCESSED" ? "ok" : "err";
+  msg.textContent = j.status === "PROCESSED" ? `Saved: ${j.filename} is PROCESSED.` : `${j.filename} needs a person. See the list below.`;
+  $("file").value = ""; refresh();
+};
+refresh();
+</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+{
+  "invoice_1_clean_acme.pdf": {
+    "vendor_name": "Acme Office Supplies Pvt Ltd",
+    "invoice_date": "2026-11-15",
+    "total_amount": 11800.0,
+    "tax_amount": 1800.0,
+    "status": "PROCESSED"
+  },
+  "invoice_2_messy_lakshmi.pdf": {
+    "vendor_name": "SRI LAKSHMI TRADERS",
+    "invoice_date": "2026-11-03",
+    "total_amount": 5900.0,
+    "tax_amount": 900.0,
+    "status": "PROCESSED"
+  },
+  "invoice_3_missing_total.pdf": {
+    "vendor_name": "Bluebird Logistics",
+    "invoice_date": "2026-11-28",
+    "total_amount": null,
+    "tax_amount": 4320.0,
+    "status": "NEEDS_HUMAN_REVIEW"
+  },
+  "invoice_4_future_date.pdf": {
+    "vendor_name": "Nova Print Works",
+    "invoice_date": "2027-03-15",
+    "total_amount": 8260.0,
+    "tax_amount": 1260.0,
+    "status": "NEEDS_HUMAN_REVIEW"
+  },
+  "invoice_5_tax_exempt.pdf": {
+    "vendor_name": "Green Leaf Organics",
+    "invoice_date": "2026-11-22",
+    "total_amount": 3450.0,
+    "tax_amount": null,
+    "status": "PROCESSED"
+  }
+}
