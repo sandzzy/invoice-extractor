@@ -1,6 +1,5 @@
 # Invoice Extractor Agent
 
-**Simpo.ai Campus Hiring 2026 — Forward Deployed Engineering Intern — Option 3**
 
 An accounting firm's junior staff type invoice figures into Tally/Excel by hand, and a mistyped total can go unnoticed until a vendor chases payment. This service takes an uploaded invoice (PDF/PNG/JPG), extracts four fields with a vision model, checks two rules, and saves one row to SQL. Invoices that look risky are saved as `NEEDS_HUMAN_REVIEW` with a plain-English reason, so staff only spend time on those.
 
@@ -191,5 +190,6 @@ scripts/publish_to_github.sh  creates the commits and pushes to GitHub
 ```
 
 All sample data is fictional. If you test with real invoices, get permission and anonymise customer details first.
-#   i n v o i c e - e x t r a c t o r  
+#   i n v o i c e - e x t r a c t o r 
+ 
  
